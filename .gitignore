@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+backend/*.db
+backend/mandi_saathi.db
+.pytest_cache/
+
+# Env / secrets — never commit real keys
+.env
+.env.local
+*.local
+
+# Node / Next
+node_modules/
+frontend/.next/
+frontend/out/
+next-env.d.ts
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Keep the sample history (it is demo data, safe to commit)
+!backend/app/data/sample_history.csv

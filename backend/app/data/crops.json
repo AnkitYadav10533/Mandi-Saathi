@@ -1,0 +1,50 @@
+{
+  "_note": "Crop catalogue for the MVP. `aliases` map Hindi/Awadhi/English terms to the canonical crop key used across the app. `base_price` is only a seed for sample data generation, NOT a real price.",
+  "crops": [
+    {
+      "key": "potato",
+      "en": "Potato",
+      "hi": "आलू",
+      "aliases": ["aloo", "आलू", "alu", "potato", "batata"],
+      "base_price": 980,
+      "seasonal_amp": 0.18,
+      "peak_month": 4
+    },
+    {
+      "key": "wheat",
+      "en": "Wheat",
+      "hi": "गेहूँ",
+      "aliases": ["gehun", "gehu", "गेहूँ", "गेहूं", "wheat"],
+      "base_price": 2550,
+      "seasonal_amp": 0.08,
+      "peak_month": 4
+    },
+    {
+      "key": "paddy",
+      "en": "Paddy",
+      "hi": "धान",
+      "aliases": ["dhaan", "dhan", "धान", "paddy", "rice", "chawal"],
+      "base_price": 2300,
+      "seasonal_amp": 0.10,
+      "peak_month": 11
+    },
+    {
+      "key": "mustard",
+      "en": "Mustard",
+      "hi": "सरसों",
+      "aliases": ["sarson", "सरसों", "mustard", "rai"],
+      "base_price": 5400,
+      "seasonal_amp": 0.12,
+      "peak_month": 3
+    },
+    {
+      "key": "onion",
+      "en": "Onion",
+      "hi": "प्याज",
+      "aliases": ["pyaz", "pyaj", "प्याज", "onion", "kanda"],
+      "base_price": 1600,
+      "seasonal_amp": 0.25,
+      "peak_month": 11
+    }
+  ]
+}

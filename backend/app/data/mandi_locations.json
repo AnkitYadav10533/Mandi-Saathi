@@ -1,0 +1,26 @@
+{
+  "_note": "Approximate mandi coordinates for distance estimation. Lat/lon are town-level centroids, used only to estimate road distance via OSRM. Not survey-grade.",
+  "mandis": [
+    {"name": "Lucknow", "district": "Lucknow", "lat": 26.8467, "lon": 80.9462},
+    {"name": "Barabanki", "district": "Barabanki", "lat": 26.9290, "lon": 81.1839},
+    {"name": "Kanpur", "district": "Kanpur Nagar", "lat": 26.4499, "lon": 80.3319},
+    {"name": "Unnao", "district": "Unnao", "lat": 26.5470, "lon": 80.4878},
+    {"name": "Sitapur", "district": "Sitapur", "lat": 27.5677, "lon": 80.6820},
+    {"name": "Hardoi", "district": "Hardoi", "lat": 27.3954, "lon": 80.1316},
+    {"name": "Kannauj", "district": "Kannauj", "lat": 27.0549, "lon": 79.9199},
+    {"name": "Farrukhabad", "district": "Farrukhabad", "lat": 27.3909, "lon": 79.5810},
+    {"name": "Agra", "district": "Agra", "lat": 27.1767, "lon": 78.0081},
+    {"name": "Aligarh", "district": "Aligarh", "lat": 27.8974, "lon": 78.0880},
+    {"name": "Mathura", "district": "Mathura", "lat": 27.4924, "lon": 77.6737},
+    {"name": "Meerut", "district": "Meerut", "lat": 28.9845, "lon": 77.7064},
+    {"name": "Bareilly", "district": "Bareilly", "lat": 28.3670, "lon": 79.4304},
+    {"name": "Moradabad", "district": "Moradabad", "lat": 28.8386, "lon": 78.7733},
+    {"name": "Gonda", "district": "Gonda", "lat": 27.1340, "lon": 81.9610},
+    {"name": "Ayodhya", "district": "Ayodhya", "lat": 26.7922, "lon": 82.1998},
+    {"name": "Sultanpur", "district": "Sultanpur", "lat": 26.2647, "lon": 82.0727},
+    {"name": "Gorakhpur", "district": "Gorakhpur", "lat": 26.7606, "lon": 83.3732},
+    {"name": "Prayagraj", "district": "Prayagraj", "lat": 25.4358, "lon": 81.8463},
+    {"name": "Varanasi", "district": "Varanasi", "lat": 25.3176, "lon": 82.9739},
+    {"name": "Jhansi", "district": "Jhansi", "lat": 25.4484, "lon": 78.5685}
+  ]
+}

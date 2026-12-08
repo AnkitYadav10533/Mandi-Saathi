@@ -1,0 +1,14 @@
+# Lower-bound pins so pip picks wheels for your Python (incl. 3.14).
+fastapi>=0.165
+uvicorn[standard]>=0.34
+pydantic>=2.10
+pydantic-settings>=2.7
+SQLAlchemy>=2.0
+python-multipart>=0.0.12
+httpx>=0.28
+numpy>=2.2
+python-dotenv>=1.0
+pytest>=8.3
+# Optional: the forecaster uses numpy by default and only uses LightGBM if it
+# is importable. Install it yourself if you want the model-centred median:
+# lightgbm>=4.5
