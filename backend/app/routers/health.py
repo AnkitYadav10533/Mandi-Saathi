@@ -14,6 +14,7 @@ def health() -> dict:
         "mode": {
             "sarvam": "live" if s.sarvam_enabled else "demo",
             "mandi_data": "agmarknet-live" if s.agmarknet_enabled else "sample-demo",
+            "telegram": "live" if s.telegram_enabled else "not_configured",
         },
         "notes": (
             "Running with free/demo defaults. Set SARVAM_API_KEY and "

@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     # Routing
     osrm_base_url: str = "https://router.project-osrm.org"
 
+    # Telegram bot (kept backend-only; the bot runs as its own process)
+    telegram_bot_token: str = ""
+    telegram_api_base: str = "https://api.telegram.org"
+    # Shared only with the authenticated website service when it can issue link assertions.
+    website_link_signing_key: str = ""
+
     # Cost assumptions (INR)
     freight_rate_per_q_per_km: float = 0.9
     mandi_charge_pct: float = 2.5
@@ -51,6 +57,10 @@ class Settings(BaseSettings):
     @property
     def agmarknet_enabled(self) -> bool:
         return bool(self.data_gov_in_api_key.strip())
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return bool(self.telegram_bot_token.strip())
 
 
 @lru_cache

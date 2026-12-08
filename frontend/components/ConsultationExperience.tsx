@@ -89,6 +89,26 @@ export function ConsultationExperience({ initialSessionId }: { initialSessionId?
     }
   };
 
+  const sendAudio = async (audio: Blob) => {
+    setError(null); setLoading(true);
+    try {
+      const r = await api.voiceAsk(audio, sessionId, langToBcp47(lang));
+      if (!r.transcript) {
+        setError(lang === "hi" ? "आवाज़ समझ नहीं आई। कृपया फिर बोलें या लिखें।" : "No transcript was returned. Try again or type your message.");
+        return;
+      }
+      const transcript = String(r.transcript);
+      setSessionId(r.session_id); setResp(r);
+      const nextMsgs = [...msgs, { role: "user" as const, text: transcript }, { role: "saathi" as const, text: r.reply }];
+      setMsgs(nextMsgs);
+      localStorage.setItem(`ms_consult_${r.session_id}`, JSON.stringify({ msgs: nextMsgs, resp: r, saved: false }));
+      if (r.audio_base64) speak(r.reply, langToBcp47(lang), r.audio_base64);
+      else void speakReply(r.reply);
+    } catch {
+      setError(lang === "hi" ? "आवाज़ भेज नहीं पाए। लिखकर पूछें या फिर कोशिश करें।" : "Voice upload failed. Type your question or try again.");
+    } finally { setLoading(false); }
+  };
+
   const newConsult = async () => {
     if (sessionId) await api.reset(sessionId).catch(() => {});
     setMsgs([]);
@@ -158,7 +178,7 @@ export function ConsultationExperience({ initialSessionId }: { initialSessionId?
       {/* Input bar */}
       <div className="sticky bottom-16 z-20 md:bottom-4">
         <div className="card flex items-center gap-3">
-          <VoiceButton onText={(txt) => send(txt)} />
+          <VoiceButton onText={(txt) => send(txt)} onAudio={sendAudio} />
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}

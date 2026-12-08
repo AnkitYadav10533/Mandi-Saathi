@@ -35,7 +35,9 @@ def _load(db: Session, session_id: str | None) -> ConversationSession:
         obj = db.get(ConversationSession, session_id)
         if obj:
             return obj
-    obj = ConversationSession(id=str(uuid.uuid4()), intent={})
+    # Honor a caller-supplied id (web passes None → random; IVR/Telegram pass a
+    # stable id like "tg:<user>" and rely on it to resume context next turn).
+    obj = ConversationSession(id=session_id or str(uuid.uuid4()), intent={})
     db.add(obj)
     db.flush()
     return obj

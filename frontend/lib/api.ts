@@ -100,6 +100,14 @@ export const api = {
     jpost<any>("/api/advice/save", { session_id, phone, consent }),
   listAdvice: (session_id?: string) =>
     jget<any>(`/api/advice${session_id ? `?session_id=${session_id}` : ""}`),
+  profitSimulator: (body: { crop: string; location: string; quantity_q: number }) =>
+    jpost<any>("/api/tools/profit-simulator", body),
+  buyerOffer: (body: { crop: string; location: string; quantity_q: number; offer_per_q: number }) =>
+    jpost<any>("/api/tools/buyer-offer", body),
+  storageOptimizer: (body: { crop: string; location: string; quantity_q: number; days: number; rent_per_q_per_day: number; spoilage_percent: number }) =>
+    jpost<any>("/api/tools/storage-optimizer", body),
+  transportPooling: (body: { our_quantity_q: number; other_farmers: number; other_quantity_q: number; vehicle_cost: number }) =>
+    jpost<any>("/api/tools/transport-pooling", body),
   // Sarvam TTS (live mode only); demo mode returns audio_base64 = null.
   tts: (text: string, language_code = "hi-IN") =>
     jpost<any>("/api/voice/tts", { text, language_code }),
@@ -111,6 +119,6 @@ export const api = {
     form.append("language_code", language_code);
     const r = await fetch(`${BASE}/api/voice/ask`, { method: "POST", body: form });
     if (!r.ok) throw new Error(`/api/voice/ask -> ${r.status}`);
-    return r.json() as Promise<MessageResponse & { transcript?: string; audio_base64?: string | null; status: string }>;
+    return r.json() as Promise<any>;
   },
 };

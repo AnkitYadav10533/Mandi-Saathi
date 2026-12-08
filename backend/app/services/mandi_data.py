@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+from concurrent.futures import ThreadPoolExecutor
 import time
 from collections import defaultdict
 from functools import lru_cache
@@ -108,9 +109,16 @@ def nearby_quotes(
     """Latest quotes for the nearest mandis to the farmer. Returns (quotes, source)."""
     rows, source = latest_prices(crop_key)
     origin = resolve_village_latlon(village_or_district)
+    # ponytail: four OSRM workers per request; use one table query if traffic grows.
+    if origin and rows:
+        with ThreadPoolExecutor(max_workers=min(4, len(rows))) as pool:
+            distances = list(pool.map(
+                lambda row: distance_to_mandi(origin, row["mandi"]), rows
+            ))
+    else:
+        distances = [distance_to_mandi(origin, r["mandi"]) for r in rows]
     quotes: list[MandiQuote] = []
-    for r in rows:
-        dist, _method = distance_to_mandi(origin, r["mandi"])
+    for r, (dist, _method) in zip(rows, distances):
         quotes.append(MandiQuote(
             name=r["mandi"], district=r["district"],
             modal_price=r["modal_price"], min_price=r["min_price"],

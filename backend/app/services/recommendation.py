@@ -293,8 +293,11 @@ def recommend(
     )
 
     def hold_net(future_price: float) -> float:
-        # Future freight assumed same as today's best-mandi freight.
-        return future_price * (1 - loss) - rent - best.freight_per_q
+        # Future freight and mandi percentage assumed unchanged from today.
+        mandi_fee = future_price * (costs.mandi_charge_pct / 100.0)
+        remaining_quantity = 1 - loss
+        return (future_price * remaining_quantity - mandi_fee * remaining_quantity
+                - rent - best.freight_per_q * remaining_quantity)
 
     hold_net_p50 = hold_net(forecast.p50)
     hold_net_p10 = hold_net(forecast.p10)

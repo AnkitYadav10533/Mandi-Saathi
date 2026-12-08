@@ -15,6 +15,8 @@
 | `DATA_GOV_IN_API_KEY` | *(empty → sample)* | Enables live Agmarknet prices |
 | `AGMARKNET_RESOURCE_ID` | `9ef84268-…` | data.gov.in daily mandi price resource |
 | `OSRM_BASE_URL` | `https://router.project-osrm.org` | Road-distance routing |
+| `TELEGRAM_BOT_TOKEN` | *(empty → bot off)* | BotFather token; enables `python -m app.telegram_bot` |
+| `TELEGRAM_API_BASE` | `https://api.telegram.org` | Telegram Bot API base |
 | `FREIGHT_RATE_PER_Q_PER_KM` | `0.9` | ₹/quintal/km freight assumption |
 | `MANDI_CHARGE_PCT` | `2.5` | Mandi commission % |
 | `RISK_BUFFER_PER_Q` | `10` | ₹/q a hold must beat to be worth it |

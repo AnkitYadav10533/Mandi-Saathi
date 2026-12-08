@@ -12,7 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import init_db
-from .routers import advice, conversation, health, mandi, schemes, voice
+from .routers import (advice, conversation, health, mandi, schemes, telegram,
+                      tools, voice)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("mandi_saathi")
@@ -34,7 +35,8 @@ app.add_middleware(
 )
 
 for r in (health.router, conversation.router, mandi.router,
-          schemes.router, voice.router, advice.router):
+          schemes.router, voice.router, advice.router, telegram.router,
+          tools.router):
     app.include_router(r)
 
 

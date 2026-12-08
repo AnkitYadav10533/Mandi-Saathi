@@ -5,6 +5,7 @@ import { useLang } from "./LangProvider";
 
 const nav = [
   ["/dashboard", "⌂", "Dashboard", "डैशबोर्ड"], ["/consultation", "✳", "New consultation", "नई सलाह"],
+  ["/tools/profit-simulator", "₹", "Decision tools", "फसल निर्णय टूल"],
   ["/mandi-bhav", "↗", "Mandi prices", "मंडी भाव"], ["/my-advice", "▤", "My advice", "मेरी सलाह"],
   ["/schemes", "♧", "Schemes", "योजनाएँ"], ["/voice-assistant", "◖", "Voice assistant", "वॉइस साथी"],
   ["/profile", "◉", "Profile & settings", "प्रोफ़ाइल"],

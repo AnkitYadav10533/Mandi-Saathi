@@ -33,6 +33,8 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return r * 2 * math.asin(math.sqrt(a))
 
 
+# ponytail: process-local route cache; move to a shared TTL cache if the service runs across workers.
+@lru_cache(maxsize=2048)
 def osrm_distance_km(
     origin: tuple[float, float], dest: tuple[float, float]
 ) -> Optional[float]:
