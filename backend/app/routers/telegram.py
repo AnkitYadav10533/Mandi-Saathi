@@ -9,16 +9,24 @@ import hashlib
 import hmac
 import json
 import time
+import datetime as dt
+import secrets
 
-from fastapi import APIRouter, Depends, HTTPException
+import httpx
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
+from ..models import TelegramStartLink
 from ..services import farmer
 
 router = APIRouter(prefix="/api/telegram", tags=["telegram"])
+
+
+class StartLinkRequest(BaseModel):
+    consent: bool = False
 
 
 class LinkConfirmRequest(BaseModel):
@@ -31,6 +39,34 @@ def status() -> dict:
     s = get_settings()
     return {"telegram": "live" if s.telegram_enabled else "not_configured",
             "account_linking": "ready" if s.website_link_signing_key else "not_configured"}
+
+
+@router.post("/start-link")
+def start_link(req: StartLinkRequest, authorization: str = Header(default=""),
+               db: Session = Depends(get_db)) -> dict:
+    s = get_settings()
+    if not req.consent:
+        raise HTTPException(400, "Explicit account-link consent is required")
+    if not (s.telegram_enabled and s.supabase_url and s.supabase_publishable_key):
+        raise HTTPException(503, "Telegram linking is not configured")
+    if not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "Sign in again to continue")
+    try:
+        response = httpx.get(
+            f"{s.supabase_url.rstrip('/')}/auth/v1/user",
+            headers={"apikey": s.supabase_publishable_key,
+                     "Authorization": authorization}, timeout=8)
+        response.raise_for_status()
+        website_user_id = response.json()["id"]
+    except (httpx.HTTPError, KeyError, ValueError):
+        raise HTTPException(401, "Your sign-in session could not be verified") from None
+    token = secrets.token_urlsafe(24)
+    db.add(TelegramStartLink(
+        token=token, website_user_id=website_user_id,
+        expires_at=dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5)))
+    db.commit()
+    return {"url": f"https://t.me/{s.telegram_bot_username}?start=link_{token}",
+            "expires_in_seconds": 300}
 
 
 @router.post("/link/confirm")

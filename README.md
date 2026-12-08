@@ -16,7 +16,7 @@ Team **Garuda Gliders** · AI Kaushal 2026.
 
 | Layer | Stack | Status |
 |-------|-------|--------|
-| Backend API | Python · FastAPI · SQLite (Postgres-ready) | ✅ working, 39 tests |
+| Backend API | Python · FastAPI · SQLite (Postgres-ready) | ✅ working, 43 tests |
 | Decision engine | Sell/Hold/Split + Insufficient-data, pure functions | ✅ unit-tested |
 | Forecaster | numpy empirical-quantile (P10/P50/P90) + seasonal-naive; LightGBM optional | ✅ |
 | Mandi data | Agmarknet (data.gov.in) live + labelled **sample** fallback | ✅ |

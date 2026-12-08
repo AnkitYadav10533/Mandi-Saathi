@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     telegram_api_base: str = "https://api.telegram.org"
     # Shared only with the authenticated website service when it can issue link assertions.
     website_link_signing_key: str = ""
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    telegram_bot_username: str = "Mandi_saathi_bot"
 
     # OpenAI — reasoning/orchestration brain (phrases in any language, but gets
     # every number from the deterministic backend via tool calls).

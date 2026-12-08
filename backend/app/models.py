@@ -88,3 +88,14 @@ class TransportPoolMember(Base):
     quantity_q: Mapped[float] = mapped_column(Float)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class TelegramStartLink(Base):
+    """Single-use website-authenticated Telegram deep-link handoff."""
+    __tablename__ = "telegram_start_links"
+
+    token: Mapped[str] = mapped_column(String(40), primary_key=True)
+    website_user_id: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)

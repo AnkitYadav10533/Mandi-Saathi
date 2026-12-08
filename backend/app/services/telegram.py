@@ -233,7 +233,7 @@ def _on_command(db: Session, tid, text: str) -> list[Reply]:
     arg = parts[1].strip() if len(parts) > 1 else ""
 
     if cmd == "start":
-        return _cmd_start(db, tid)
+        return _cmd_start(db, tid, arg)
     if cmd == "help":
         return [Reply(tr(db, tid, "help"))]
     if cmd == "language":
@@ -260,7 +260,14 @@ def _on_command(db: Session, tid, text: str) -> list[Reply]:
     return [Reply(tr(db, tid, "unknown_cmd"))]
 
 
-def _cmd_start(db: Session, tid) -> list[Reply]:
+def _cmd_start(db: Session, tid, payload: str = "") -> list[Reply]:
+    if payload.startswith("link_"):
+        status = farmer.consume_website_start_link(db, payload[5:], tid)
+        if status == "linked":
+            return [Reply("✅ वेबसाइट खाता इस Telegram प्रोफ़ाइल से सुरक्षित रूप से जुड़ गया।")]
+        if status == "already_linked":
+            return [Reply("यह Telegram प्रोफ़ाइल पहले से दूसरे वेबसाइट खाते से जुड़ी है। मदद के लिए /help देखें।")]
+        return [Reply("यह जोड़ने वाला लिंक गलत या समय-सीमा से बाहर है। वेबसाइट पर फिर से कोशिश करें।")]
     existed = db.get(FarmerProfile, str(tid)) is not None
     p = farmer.get_or_create(db, tid)
     db.commit()

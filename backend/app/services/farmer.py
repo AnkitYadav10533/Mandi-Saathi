@@ -11,10 +11,11 @@ from __future__ import annotations
 import datetime as dt
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from ..models import AccountLinkToken, ConversationSession, FarmerProfile, SavedAdvice
+from ..models import (AccountLinkToken, ConversationSession, FarmerProfile,
+                      SavedAdvice, TelegramStartLink)
 
 LINK_TOKEN_TTL_MIN = 15
 
@@ -101,6 +102,25 @@ def delete_all_data(db: Session, telegram_id: str | int) -> dict:
         db.delete(p)
     db.commit()
     return {"deleted_advice": len(advice), "deleted_profile": p is not None}
+
+
+def consume_website_start_link(db: Session, token: str,
+                               telegram_id: str | int) -> str:
+    now = dt.datetime.now(dt.timezone.utc)
+    row = db.execute(update(TelegramStartLink).where(
+        TelegramStartLink.token == token,
+        TelegramStartLink.used.is_(False),
+        TelegramStartLink.expires_at > now,
+    ).values(used=True).returning(TelegramStartLink.website_user_id)).first()
+    if not row:
+        return "invalid"
+    p = get_or_create(db, telegram_id)
+    if p.linked_user_id and p.linked_user_id != row[0]:
+        db.rollback()
+        return "already_linked"
+    p.linked_user_id = row[0]
+    db.commit()
+    return "linked"
 
 
 # --- website account linking ------------------------------------------------
