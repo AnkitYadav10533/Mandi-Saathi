@@ -23,11 +23,16 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..database import SessionLocal
 from ..models import FarmerProfile, SavedAdvice
-from . import conversation, farmer, scheme
+from . import conversation, farmer, openai_llm, scheme
 from .mandi_data import nearby_quotes, resolve_crop
 from .recommendation import CostAssumptions, compute_mandi_net
 
 log = logging.getLogger("mandi_saathi.telegram")
+
+# Short rolling per-farmer chat history for the OpenAI brain (ephemeral; resets
+# on bot restart — fine for continuity within a session). ponytail: in-memory
+# dict, move to the DB only if cross-restart memory is actually needed.
+_HISTORY: dict[str, list[dict]] = {}
 
 # Languages we can honestly serve. Awadhi/Bhojpuri speakers are served via the
 # Hindi model (Sarvam has no distinct Awadhi code); we say so rather than claim
@@ -324,12 +329,31 @@ def _on_text(db: Session, tid, text: str) -> list[Reply]:
         db.commit()
         return [Reply(tr(db, tid, "name_saved"))]
 
-    # Otherwise: the shared sell/hold/split conversation engine.
     farmer.seed_session_from_profile(db, tid)
     sid = farmer.session_id_for(tid)
+
+    # Brain: OpenAI orchestrator (any language, real numbers via tools) when
+    # available and it succeeds; otherwise the deterministic engine.
+    if openai_llm.available():
+        facts = {k: v for k, v in {"village": p.village, "crops": p.crops,
+                                   "name": p.name}.items() if v}
+        conv = openai_llm.converse(db, text, history=_HISTORY.get(str(tid)),
+                                   known_facts=facts or None)
+        if conv.get("provider") == "openai" and conv.get("reply"):
+            _HISTORY[str(tid)] = conv.get("messages", [])
+            card = conv.get("card")
+            reply = conv["reply"]
+            if card:
+                _persist_from_result(db, tid, {"intent": {
+                    "village": card.get("village"), "crop": card.get("crop")}})
+                _save_advice(db, sid, {"card": card, "reply": reply})
+                if card.get("is_demo_data"):
+                    reply = reply + tr(db, tid, "demo_badge")
+            return [Reply(reply)]
+
+    # Deterministic fallback (shared sell/hold/split engine).
     result = conversation.handle_message(
         db, text=text, session_id=sid, language_code=p.language_code)
-
     reply = result.get("reply", "") or tr(db, tid, "error")
     if result.get("status") == "ok":
         _persist_from_result(db, tid, result)

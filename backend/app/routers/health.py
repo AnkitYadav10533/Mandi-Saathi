@@ -13,7 +13,7 @@ def health() -> dict:
         "app_env": s.app_env,
         "mode": {
             "sarvam": "live" if s.sarvam_enabled else "demo",
-            "mandi_data": "agmarknet-live" if s.agmarknet_enabled else "sample-demo",
+            "mandi_data": "agmarknet-configured" if s.agmarknet_enabled else "not-configured",
             "telegram": "live" if s.telegram_enabled else "not_configured",
         },
         "notes": (

@@ -1,5 +1,5 @@
 {
-  "_note": "Crop catalogue for the MVP. `aliases` map Hindi/Awadhi/English terms to the canonical crop key used across the app. `base_price` is only a seed for sample data generation, NOT a real price.",
+  "_note": "Crop catalogue for the MVP. `aliases` map Hindi/Awadhi/English terms to the canonical crop key used across the app. `base_price` is only a seed for sample data generation, NOT a real price. `season` and `arrival_months` are the real UP harvest/sale window (months 1-12) the Mandi Board filters by — when a farmer actually has this crop to sell.",
   "crops": [
     {
       "key": "potato",
@@ -8,7 +8,9 @@
       "aliases": ["aloo", "आलू", "alu", "potato", "batata"],
       "base_price": 980,
       "seasonal_amp": 0.18,
-      "peak_month": 4
+      "peak_month": 4,
+      "season": "rabi",
+      "arrival_months": [1, 2, 3]
     },
     {
       "key": "wheat",
@@ -17,7 +19,9 @@
       "aliases": ["gehun", "gehu", "गेहूँ", "गेहूं", "wheat"],
       "base_price": 2550,
       "seasonal_amp": 0.08,
-      "peak_month": 4
+      "peak_month": 4,
+      "season": "rabi",
+      "arrival_months": [3, 4, 5]
     },
     {
       "key": "paddy",
@@ -26,7 +30,9 @@
       "aliases": ["dhaan", "dhan", "धान", "paddy", "rice", "chawal"],
       "base_price": 2300,
       "seasonal_amp": 0.10,
-      "peak_month": 11
+      "peak_month": 11,
+      "season": "kharif",
+      "arrival_months": [10, 11, 12]
     },
     {
       "key": "mustard",
@@ -35,7 +41,9 @@
       "aliases": ["sarson", "सरसों", "mustard", "rai"],
       "base_price": 5400,
       "seasonal_amp": 0.12,
-      "peak_month": 3
+      "peak_month": 3,
+      "season": "rabi",
+      "arrival_months": [2, 3, 4]
     },
     {
       "key": "onion",
@@ -44,7 +52,9 @@
       "aliases": ["pyaz", "pyaj", "प्याज", "onion", "kanda"],
       "base_price": 1600,
       "seasonal_amp": 0.25,
-      "peak_month": 11
+      "peak_month": 11,
+      "season": "both",
+      "arrival_months": [11, 12, 1, 3, 4, 5]
     }
   ]
 }

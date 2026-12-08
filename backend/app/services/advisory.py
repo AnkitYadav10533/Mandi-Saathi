@@ -94,7 +94,9 @@ def build_advisory(intent: Intent, *, language_code: str = "hi-IN",
                        for q in quotes), key=lambda n: n.net_per_q, reverse=True)
         best_mandi = nets[0].mandi
     history = price_history(crop_key, best_mandi) if best_mandi else []
-    forecast = forecast_series(history, horizon_days=7) if history else None
+    current_price = next((q.modal_price for q in quotes if q.name == best_mandi), None)
+    forecast = (forecast_series(history, horizon_days=7, anchor_price=current_price)
+                if history else None)
 
     # Storage reasoning.
     if intent.storage == "home" and crop_key in _PERISHABLE_AT_HOME:

@@ -59,16 +59,20 @@ def handle_message(db: Session, *, text: str, session_id: str | None,
 
     prev = _intent_from(obj)
 
-    # Extraction: LLM when available, else rules. Always run rules too and merge
-    # so we never lose a field the rules caught.
-    new = extract(text)
+    # Rules are authoritative (reliable for the supported crops/districts/units)
+    # and may correct a prior value. The LLM only FILLS still-missing core fields
+    # for messy free text — it never overrides a known value, and never sets
+    # storage/ability_to_wait, which it tends to hallucinate and which swing the
+    # verdict. (Honesty rule: the LLM must not invent a number or a fact.)
+    current = merge(prev, extract(text))
     if sarvam.available():
         llm = sarvam.extract_intent_llm(text)
         data = llm.get("data") if isinstance(llm, dict) else None
         if data:
-            new = merge(new, _intent_from_dict(data))
-
-    current = merge(prev, new)
+            guess = _intent_from_dict(data)
+            for f in ("crop", "quantity_quintal", "village"):
+                if not getattr(current, f) and getattr(guess, f) is not None:
+                    setattr(current, f, getattr(guess, f))
     obj.intent = current.to_dict()
 
     missing = current.missing()

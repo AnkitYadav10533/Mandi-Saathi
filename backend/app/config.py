@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # Shared only with the authenticated website service when it can issue link assertions.
     website_link_signing_key: str = ""
 
+    # OpenAI — reasoning/orchestration brain (phrases in any language, but gets
+    # every number from the deterministic backend via tool calls).
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+
     # Cost assumptions (INR)
     freight_rate_per_q_per_km: float = 0.9
     mandi_charge_pct: float = 2.5
@@ -61,6 +66,10 @@ class Settings(BaseSettings):
     @property
     def telegram_enabled(self) -> bool:
         return bool(self.telegram_bot_token.strip())
+
+    @property
+    def openai_enabled(self) -> bool:
+        return bool(self.openai_api_key.strip())
 
 
 @lru_cache

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..schemas import TTSRequest
-from ..services import conversation, sarvam
+from ..services import conversation, openai_llm, sarvam
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
@@ -47,19 +47,34 @@ async def ask(
     audio = await file.read()
     asr = sarvam.speech_to_text(audio, filename=file.filename or "audio.wav",
                                 language_code=language_code)
-    if not asr.get("transcript"):
+    transcript = asr.get("transcript")
+    if not transcript:
         return {
             "status": "stt_unavailable",
             "stt_provider": asr.get("provider"),
             "message": ("Speech recognition needs a Sarvam key. Use the text "
                         "box, or the browser's voice input."),
         }
-    result = conversation.handle_message(
-        db, text=asr["transcript"], session_id=session_id,
-        language_code=language_code,
-    )
-    tts_res = sarvam.text_to_speech(result["reply"], language_code)
-    result["transcript"] = asr["transcript"]
+    # Reply in the language the farmer actually spoke (Saaras detects it).
+    reply_lang = asr.get("language_code") or language_code
+
+    # Brain: OpenAI orchestrator (phrases in any language, pulls real numbers via
+    # tools) when it's available and succeeds; otherwise the deterministic engine.
+    conv = openai_llm.converse(db, transcript) if openai_llm.available() else {}
+    if conv.get("provider") == "openai" and conv.get("reply"):
+        reply, card, brain = conv["reply"], conv.get("card"), "openai"
+        result = {"status": "ok", "reply": reply, "card": card,
+                  "data_source": (card or {}).get("data_source"),
+                  "is_demo_data": (card or {}).get("is_demo_data")}
+    else:
+        result = conversation.handle_message(
+            db, text=transcript, session_id=session_id, language_code=reply_lang)
+        reply, brain = result["reply"], "deterministic"
+
+    tts_res = sarvam.text_to_speech(reply, reply_lang)
+    result["transcript"] = transcript
+    result["language_code"] = reply_lang
+    result["brain"] = brain
     result["audio_base64"] = tts_res.get("audio_base64")
     result["tts_provider"] = tts_res.get("provider")
     return result

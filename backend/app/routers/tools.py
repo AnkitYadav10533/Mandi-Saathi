@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
+from ..database import get_db
 from ..services import farmer_tools
 
 router = APIRouter(prefix="/api/tools", tags=["farmer tools"])
@@ -22,10 +24,19 @@ class StorageInput(MarketInput):
     spoilage_percent: float = Field(ge=0, le=100)
 
 
-class TransportInput(BaseModel):
-    our_quantity_q: float = Field(gt=0, le=100000)
-    other_farmers: int = Field(ge=0, le=20)
-    other_quantity_q: float = Field(ge=0, le=100000)
+class PoolGroupInput(BaseModel):
+    crop: str = Field(min_length=1, max_length=80)
+    mandi: str = Field(min_length=1, max_length=100)
+    travel_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    participant_key: str = Field(min_length=32, max_length=64)
+
+
+class PoolJoinInput(PoolGroupInput):
+    quantity_q: float = Field(gt=0, le=100000)
+    vehicle_cost: float = Field(gt=0, le=10000000)
+
+
+class PoolSummaryInput(PoolGroupInput):
     vehicle_cost: float = Field(gt=0, le=10000000)
 
 
@@ -50,16 +61,32 @@ def storage_optimizer(req: StorageInput) -> dict:
         spoilage_percent=req.spoilage_percent)
 
 
-@router.post("/transport-pooling")
-def transport_pooling(req: TransportInput) -> dict:
+@router.post("/transport-pooling/join")
+def join_transport_pool(req: PoolJoinInput, db: Session = Depends(get_db)) -> dict:
     try:
-        result = farmer_tools.estimate_transport_pool(
-            our_quantity_q=req.our_quantity_q,
-            other_farmers=req.other_farmers,
-            other_quantity_q=req.other_quantity_q,
-            vehicle_cost=req.vehicle_cost,
-        )
+        return farmer_tools.join_transport_pool(
+            db, crop_text=req.crop, mandi=req.mandi, travel_date=req.travel_date,
+            quantity_q=req.quantity_q, participant_key=req.participant_key,
+            vehicle_cost=req.vehicle_cost)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return {"status": "estimate_only", **result,
-            "note": "This estimates cost sharing; it does not match or contact farmers."}
+
+
+@router.post("/transport-pooling/summary")
+def pool_summary(req: PoolSummaryInput, db: Session = Depends(get_db)) -> dict:
+    try:
+        return farmer_tools.transport_pool_summary(
+            db, crop_key=req.crop, mandi=req.mandi, travel_date=req.travel_date,
+            participant_key=req.participant_key, vehicle_cost=req.vehicle_cost)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/transport-pooling/leave")
+def leave_transport_pool(req: PoolGroupInput, db: Session = Depends(get_db)) -> dict:
+    try:
+        return farmer_tools.leave_transport_pool(
+            db, crop_key=req.crop, mandi=req.mandi, travel_date=req.travel_date,
+            participant_key=req.participant_key)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

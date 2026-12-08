@@ -94,6 +94,9 @@ export const api = {
   prices: (crop: string, village = "", limit = 10, quantity_quintal = 1) =>
     jget<any>(`/api/mandi/prices?crop=${encodeURIComponent(crop)}&village=${encodeURIComponent(village)}&limit=${limit}&quantity_quintal=${quantity_quintal}`),
   crops: () => jget<any>("/api/mandi/crops"),
+  markets: () => jget<{ markets: { name: string; district: string }[] }>("/api/mandi/markets"),
+  mandiBoard: (mandi: string, village = "", month = 0, quantity_quintal = 1) =>
+    jget<any>(`/api/mandi/board?mandi=${encodeURIComponent(mandi)}&village=${encodeURIComponent(village)}&month=${month}&quantity_quintal=${quantity_quintal}`),
   schemes: (crop: string, district?: string) =>
     jget<any>(`/api/schemes?crop=${encodeURIComponent(crop)}${district ? `&district=${encodeURIComponent(district)}` : ""}`),
   saveAdvice: (session_id: string, phone: string | null, consent: boolean) =>
@@ -106,8 +109,12 @@ export const api = {
     jpost<any>("/api/tools/buyer-offer", body),
   storageOptimizer: (body: { crop: string; location: string; quantity_q: number; days: number; rent_per_q_per_day: number; spoilage_percent: number }) =>
     jpost<any>("/api/tools/storage-optimizer", body),
-  transportPooling: (body: { our_quantity_q: number; other_farmers: number; other_quantity_q: number; vehicle_cost: number }) =>
-    jpost<any>("/api/tools/transport-pooling", body),
+  joinTransportPool: (body: { crop: string; mandi: string; travel_date: string; participant_key: string; quantity_q: number; vehicle_cost: number }) =>
+    jpost<any>("/api/tools/transport-pooling/join", body),
+  transportPoolSummary: (body: { crop: string; mandi: string; travel_date: string; participant_key: string; vehicle_cost: number }) =>
+    jpost<any>("/api/tools/transport-pooling/summary", body),
+  leaveTransportPool: (body: { crop: string; mandi: string; travel_date: string; participant_key: string }) =>
+    jpost<any>("/api/tools/transport-pooling/leave", body),
   // Sarvam TTS (live mode only); demo mode returns audio_base64 = null.
   tts: (text: string, language_code = "hi-IN") =>
     jpost<any>("/api/voice/tts", { text, language_code }),

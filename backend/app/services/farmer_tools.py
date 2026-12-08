@@ -1,7 +1,15 @@
 """Deterministic calculations for the farmer decision tools."""
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from ..config import get_settings
+from ..models import TransportPoolMember
+from . import season
 from .forecasting import forecast_series
 from .mandi_data import nearby_quotes, price_history, resolve_crop
 from .recommendation import (
@@ -58,6 +66,94 @@ def estimate_transport_pool(*, our_quantity_q: float, other_farmers: int,
         "our_savings": round(vehicle_cost - our_share, 2),
         "shares_total": round(vehicle_cost, 2),
     }
+
+
+def join_transport_pool(db: Session, *, crop_text: str, mandi: str,
+                        travel_date: str, quantity_q: float,
+                        participant_key: str, vehicle_cost: float) -> dict:
+    crop = resolve_crop(crop_text)
+    name = " ".join((mandi or "").split())
+    day = dt.date.fromisoformat(travel_date)
+    if not crop or not name:
+        raise ValueError("Choose a supported crop and enter a mandi.")
+    key_hash = hashlib.sha256(participant_key.encode()).hexdigest()
+    group_filters = (
+        TransportPoolMember.crop_key == crop["key"],
+        TransportPoolMember.mandi_key == name.casefold(),
+        TransportPoolMember.travel_date == day.isoformat(),
+    )
+    member = db.execute(select(TransportPoolMember).where(
+        *group_filters, TransportPoolMember.participant_key_hash == key_hash
+    )).scalar_one_or_none()
+    if member:
+        member.quantity_q = quantity_q
+        member.mandi_name = name
+    else:
+        db.add(TransportPoolMember(
+            participant_key_hash=key_hash, crop_key=crop["key"],
+            mandi_key=name.casefold(), mandi_name=name,
+            travel_date=day.isoformat(), quantity_q=quantity_q,
+        ))
+    db.commit()
+    return transport_pool_summary(
+        db, crop_key=crop["key"], mandi=name,
+        travel_date=day.isoformat(), participant_key=participant_key,
+        vehicle_cost=vehicle_cost)
+
+
+def transport_pool_summary(db: Session, *, crop_key: str, mandi: str,
+                           travel_date: str, participant_key: str,
+                           vehicle_cost: float) -> dict:
+    crop = resolve_crop(crop_key)
+    day = dt.date.fromisoformat(travel_date)
+    if not crop or not mandi.strip():
+        raise ValueError("Choose a supported crop and enter a mandi.")
+    key_hash = hashlib.sha256(participant_key.encode()).hexdigest()
+    rows = db.execute(select(TransportPoolMember).where(
+        TransportPoolMember.crop_key == crop["key"],
+        TransportPoolMember.mandi_key == " ".join(mandi.split()).casefold(),
+        TransportPoolMember.travel_date == day.isoformat(),
+    )).scalars().all()
+    own = next((row for row in rows if row.participant_key_hash == key_hash), None)
+    if own is None:
+        return {"status": "not_joined", "participants": len(rows),
+                "total_quantity_q": round(sum(r.quantity_q for r in rows), 2)}
+    total_q = sum(row.quantity_q for row in rows)
+    other_q = total_q - own.quantity_q
+    result = estimate_transport_pool(
+        our_quantity_q=own.quantity_q,
+        other_farmers=len(rows) - 1,
+        other_quantity_q=other_q,
+        vehicle_cost=vehicle_cost,
+    )
+    return {
+        "status": "matched" if len(rows) > 1 else "waiting_for_farmers",
+        "crop": crop["key"], "mandi": own.mandi_name,
+        "travel_date": day.isoformat(), "participants": len(rows),
+        "own_quantity_q": own.quantity_q,
+        "other_quantity_q": round(other_q, 2),
+        **result,
+        "privacy": "Only participant counts and quantities are shared; no names or contact details are collected.",
+    }
+
+
+def leave_transport_pool(db: Session, *, crop_key: str, mandi: str,
+                         travel_date: str, participant_key: str) -> dict:
+    crop = resolve_crop(crop_key)
+    if not crop:
+        return {"status": "not_found"}
+    key_hash = hashlib.sha256(participant_key.encode()).hexdigest()
+    row = db.execute(select(TransportPoolMember).where(
+        TransportPoolMember.participant_key_hash == key_hash,
+        TransportPoolMember.crop_key == crop["key"],
+        TransportPoolMember.mandi_key == " ".join(mandi.split()).casefold(),
+        TransportPoolMember.travel_date == dt.date.fromisoformat(travel_date).isoformat(),
+    )).scalar_one_or_none()
+    if not row:
+        return {"status": "not_found"}
+    db.delete(row)
+    db.commit()
+    return {"status": "left"}
 
 
 def _market(crop_text: str, location: str, limit: int = 10):
@@ -128,7 +224,9 @@ def profit_simulation(*, crop_text: str, location: str,
     }
     scenarios = []
     for days in (3, 5, 7):
-        forecast = forecast_series(history, horizon_days=days) if history else None
+        forecast = (forecast_series(history, horizon_days=days,
+                                     anchor_price=best.modal_price)
+                    if history else None)
         rec = recommend(crop=crop["key"], quantity_q=quantity_q,
                         quotes=quotes, costs=costs, forecast=forecast)
         supported = bool(forecast and forecast.coverage >= costs.min_history_coverage)
@@ -156,12 +254,87 @@ def profit_simulation(*, crop_text: str, location: str,
     return {
         "status": "ok", "crop": crop["key"], "crop_label": crop["hi"],
         "quantity_q": quantity_q, "data_source": source,
-        "forecast_source": "bundled-historical-series",
+        "forecast_source": "live-history-unavailable",
         "is_demo_data": source == "sample-demo", "as_of": best.price_date,
         "today": today,
         "scenarios": scenarios,
-        "limitations": (["Historical series is sample data; forecasts are illustrative."]
-                         if source == "sample-demo" else []),
+        "limitations": ["Agmarknet history is not configured; future-price scenarios are unavailable."],
+    }
+
+
+def mandi_board(*, mandi: str, village: str = "", month: int | None = None,
+                quantity_q: float = 1.0) -> dict:
+    """Decision board for one mandi: every in-season crop → SELL/HOLD/SPLIT + why.
+
+    Distance (freight) is measured from `village` if given, else from the
+    selected `mandi`. Every number comes from the deterministic engine; the
+    selected mandi is highlighted within the engine's nearby comparison.
+    """
+    m = month or season.current_month()
+    origin = village or mandi
+    in_season = season.crops_in_season(m)
+    s = get_settings()
+    costs = CostAssumptions(
+        freight_rate_per_q_per_km=s.freight_rate_per_q_per_km,
+        mandi_charge_pct=s.mandi_charge_pct,
+        risk_buffer_per_q=s.risk_buffer_per_q,
+    )
+
+    cards: list[dict] = []
+    data_source = "not-configured"
+    for crop in in_season:
+        ck = crop["key"]
+        quotes, source = nearby_quotes(ck, origin, limit=8)
+        data_source = source
+        base = {"crop": ck, "crop_label": crop["hi"], "crop_en": crop["en"],
+                "season": crop.get("season")}
+        if not quotes:
+            cards.append({**base, "status": "no_market_data", "verdict": None})
+            continue
+        best = _best_quote(quotes, quantity_q, costs)
+        selected = next((q for q in quotes
+                         if q.name.casefold() == mandi.casefold()), None)
+        selected_net = (compute_mandi_net(selected, quantity_q, costs)
+                        if selected else None)
+        history = price_history(ck, best.mandi)
+        forecast = (forecast_series(history, horizon_days=7,
+                                    anchor_price=best.modal_price)
+                    if history else None)
+        rec_d = recommend(crop=ck, quantity_q=quantity_q, quotes=quotes,
+                          costs=costs, forecast=forecast).to_dict()
+        cards.append({
+            **base,
+            "status": "ok",
+            "verdict": rec_d["verdict"],
+            "confidence": rec_d["confidence"],
+            "selected_mandi": mandi,
+            "selected_in_area": selected is not None,
+            "selected_modal_price": selected.modal_price if selected else None,
+            "selected_net_per_q": selected_net.net_per_q if selected_net else None,
+            "best_mandi": rec_d.get("best_mandi"),
+            "best_district": rec_d.get("best_district"),
+            "net_per_q": rec_d.get("current_net_per_q"),
+            "net_total": rec_d.get("current_net_total"),
+            "sell_quantity_q": rec_d.get("sell_quantity_q"),
+            "hold_quantity_q": rec_d.get("hold_quantity_q"),
+            "recheck_in_days": rec_d.get("recheck_in_days"),
+            "forecast": rec_d.get("forecast"),
+            "reasons": rec_d["reasons"],
+            "mandi_comparison": rec_d["mandi_comparison"],
+            "as_of": rec_d.get("as_of"),
+        })
+
+    return {
+        "status": "ok",
+        "mandi": mandi,
+        "village": village,
+        "month": m,
+        "season": season.season_label(m),
+        "quantity_q": quantity_q,
+        "data_source": data_source,
+        "is_demo_data": data_source == "sample-demo",
+        "crops_in_season": [c["key"] for c in in_season],
+        "cards": cards,
     }
 
 
@@ -201,7 +374,9 @@ def storage_optimization(*, crop_text: str, location: str, quantity_q: float,
     costs.storage_loss_frac = spoilage_percent / 100
     best = _best_quote(quotes, quantity_q, costs)
     history = price_history(crop["key"], best.mandi)
-    forecast = forecast_series(history, horizon_days=days) if history else None
+    forecast = (forecast_series(history, horizon_days=days,
+                                 anchor_price=best.modal_price)
+                if history else None)
     rec = recommend(crop=crop["key"], quantity_q=quantity_q,
                     quotes=quotes, costs=costs, forecast=forecast)
     supported = bool(forecast and forecast.coverage >= costs.min_history_coverage)
@@ -221,7 +396,7 @@ def storage_optimization(*, crop_text: str, location: str, quantity_q: float,
     return {
         "status": "ok", "crop": crop["key"], "crop_label": crop["hi"],
         "quantity_q": quantity_q, "days": days, "data_source": source,
-        "forecast_source": "bundled-historical-series",
+        "forecast_source": "live-history-unavailable",
         "is_demo_data": source == "sample-demo", "as_of": best.price_date,
         "today_net_total": best.net_total,
         "expected_hold_net_per_q": round(expected, 2) if expected is not None else None,
@@ -230,6 +405,5 @@ def storage_optimization(*, crop_text: str, location: str, quantity_q: float,
         "break_even_mandi_price_per_q": break_even,
         "forecast": forecast.__dict__ if supported else None,
         "recommendation": rec.to_dict(),
-        "limitations": (["Historical series is sample data; forecasts are illustrative."]
-                         if source == "sample-demo" else []),
+        "limitations": ["Agmarknet history is not configured; future-price estimate is unavailable."],
     }

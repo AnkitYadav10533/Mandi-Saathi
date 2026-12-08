@@ -6,7 +6,7 @@ import { useLang } from "./LangProvider";
 
 const items = [
   ["/", "Home", "होम"], ["/how-it-works", "How it works", "कैसे काम करता है"],
-  ["/mandi-bhav", "Mandi prices", "मंडी भाव"], ["/schemes", "Schemes", "योजनाएँ"],
+  ["/mandi-bhav", "Mandi prices", "मंडी भाव"], ["/mandi-board", "Sell or wait", "बेचें या रुकें"], ["/schemes", "Schemes", "योजनाएँ"],
   ["/about", "About", "परिचय"],
 ];
 

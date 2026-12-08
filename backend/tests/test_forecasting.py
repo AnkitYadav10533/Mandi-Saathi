@@ -32,3 +32,8 @@ def test_rising_series_p50_above_last_for_trend():
     fc = forecast_series(prices, horizon_days=7)
     # With a clear uptrend the median horizon ratio should be >= 1.
     assert fc.p50 >= prices[-1] * 0.98
+
+
+def test_forecast_can_anchor_historical_returns_to_current_market_price():
+    fc = forecast_series([100.0] * 40, horizon_days=5, anchor_price=240.0)
+    assert (fc.p10, fc.p50, fc.p90) == (240.0, 240.0, 240.0)

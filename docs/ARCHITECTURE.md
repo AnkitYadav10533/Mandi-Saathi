@@ -24,6 +24,24 @@ The channels differ **only** in transport (text vs audio in/out). The
 recommendation is computed in exactly one place (`recommendation.py`); no channel
 re-implements the maths. This is the "shared backend" requirement.
 
+A fourth channel, the **Telegram bot** (`services/telegram.py`), joins the same
+path. And when `OPENAI_API_KEY` is set, `services/openai_llm.py` becomes the
+reasoning **brain** for the voice and Telegram channels:
+
+```
+  farmer (any language) → Sarvam STT → OpenAI (tool-calling) → Sarvam TTS → farmer
+                                         │ tools = the SAME services:
+                                         ├ get_advisory   → advisory.build_advisory
+                                         ├ get_mandi_prices → mandi_data + recommendation
+                                         └ get_schemes    → scheme.schemes_for
+```
+
+OpenAI phrases the answer in the farmer's own language but may state **only**
+numbers returned by those tools — it is forbidden to invent a price, forecast,
+verdict, or scheme. If OpenAI is unavailable (no key, no credits, or an error),
+every channel falls back to the deterministic `conversation.py` engine, so the
+"maths decides, the model only phrases" guarantee holds on both paths.
+
 ## Decision flow (recommendation.py)
 
 ```

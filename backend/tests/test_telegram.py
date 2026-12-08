@@ -36,6 +36,12 @@ def db():
 
 
 @pytest.fixture(autouse=True)
+def _no_openai(monkeypatch):
+    # Exercise the deterministic fallback path (no network/credits in tests).
+    monkeypatch.setattr(telegram.openai_llm, "available", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _clean():
     # Tests share the demo SQLite DB; start each from a clean slate for its ids.
     s = SessionLocal()

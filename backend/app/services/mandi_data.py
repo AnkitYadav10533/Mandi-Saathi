@@ -8,13 +8,11 @@ Never invents live prices. Every result carries `source` ("agmarknet-live" or
 """
 from __future__ import annotations
 
-import csv
 import json
 from concurrent.futures import ThreadPoolExecutor
 import time
 from collections import defaultdict
 from functools import lru_cache
-from pathlib import Path
 from typing import Optional
 
 import httpx
@@ -49,56 +47,52 @@ def resolve_crop(term: str) -> Optional[dict]:
     return None
 
 
-@lru_cache
-def _sample_rows() -> list[dict]:
-    path = DATA_DIR / "sample_history.csv"
-    rows = []
-    with path.open(encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            rows.append({
-                "date": r["date"],
-                "crop": r["crop"],
-                "mandi": r["mandi"],
-                "district": r["district"],
-                "min_price": float(r["min_price"]),
-                "modal_price": float(r["modal_price"]),
-                "max_price": float(r["max_price"]),
-            })
-    return rows
-
-
 # --------------------------------------------------------------------------- #
 # Public API
 # --------------------------------------------------------------------------- #
 def latest_prices(crop_key: str) -> tuple[list[dict], str]:
     """Latest price per mandi for a crop. Returns (rows, source)."""
     s = get_settings()
-    if s.agmarknet_enabled:
-        live = _fetch_agmarknet(crop_key)
-        if live:
-            return live, "agmarknet-live"
-    # Fallback: most recent sample date per mandi.
-    by_mandi: dict[str, dict] = {}
-    for r in _sample_rows():
-        if r["crop"] != crop_key:
+    if not s.agmarknet_enabled:
+        return [], "not-configured"
+    live = _fetch_agmarknet(crop_key)
+    return live, "agmarknet-live" if live else "agmarknet-unavailable"
+
+
+def _parse_arrival_date(raw: str):
+    """Agmarknet dates are usually DD/MM/YYYY; fall back to ISO, else None."""
+    raw = (raw or "").strip()
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return time.strptime(raw, fmt)
+        except (ValueError, TypeError):
             continue
-        cur = by_mandi.get(r["mandi"])
-        if cur is None or r["date"] > cur["date"]:
-            by_mandi[r["mandi"]] = r
-    return list(by_mandi.values()), "sample-demo"
+    return None
 
 
 def price_history(crop_key: str, mandi: str, window: int = 30) -> list[float]:
-    """Oldest-first modal-price series for a crop-mandi (sample history).
+    """Real recent modal-price series for one mandi, oldest-first.
 
-    Live Agmarknet exposes only current prices, so history uses the bundled
-    sample series. This is labelled wherever a forecast is shown.
+    Built only from the Agmarknet records already fetched for this crop (same
+    cached response nearby_quotes uses) — multiple arrival dates give a genuine
+    short history. Never synthesizes prices; returns [] when live data is off or
+    the mandi has only a single date on record.
     """
-    series = sorted(
-        (r for r in _sample_rows() if r["crop"] == crop_key and r["mandi"] == mandi),
-        key=lambda r: r["date"],
-    )
-    return [r["modal_price"] for r in series][-window * 4:]  # keep enough for horizon ratios
+    s = get_settings()
+    if not s.agmarknet_enabled or not mandi:
+        return []
+    rows = [r for r in _fetch_agmarknet(crop_key)
+            if r["mandi"] == mandi and r["modal_price"] > 0]
+    # One modal per date (mean if a date repeats), then order by real date.
+    by_date: dict[str, list[float]] = defaultdict(list)
+    for r in rows:
+        by_date[r["date"]].append(r["modal_price"])
+    dated = [(_parse_arrival_date(d), d, sum(v) / len(v)) for d, v in by_date.items()]
+    dated = [x for x in dated if x[0] is not None]
+    if len(dated) < 2:
+        return []
+    dated.sort(key=lambda x: x[0])
+    return [price for _, _, price in dated][-window:]
 
 
 def nearby_quotes(

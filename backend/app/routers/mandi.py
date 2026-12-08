@@ -3,6 +3,7 @@ import json
 from fastapi import APIRouter, Query
 
 from ..config import DATA_DIR, get_settings
+from ..services import farmer_tools
 from ..services.mandi_data import nearby_quotes, resolve_crop
 from ..services.recommendation import CostAssumptions, compute_mandi_net
 
@@ -15,6 +16,30 @@ def crops() -> dict:
     return {"crops": [
         {"key": c["key"], "en": c["en"], "hi": c["hi"]} for c in data["crops"]
     ]}
+
+
+@router.get("/markets")
+def markets() -> dict:
+    """Known mandis the farmer can pick for the board (area reference list)."""
+    data = json.loads((DATA_DIR / "mandi_locations.json").read_text(encoding="utf-8"))
+    return {"markets": [
+        {"name": mkt["name"], "district": mkt["district"]}
+        for mkt in data["mandis"]
+    ]}
+
+
+@router.get("/board")
+def board(
+    mandi: str = Query(..., min_length=1, max_length=100,
+                       description="mandi the farmer is evaluating"),
+    village: str = Query("", max_length=100,
+                         description="farmer's village/district (freight origin)"),
+    month: int = Query(0, ge=0, le=12, description="1-12; 0 = current month"),
+    quantity_quintal: float = Query(1.0, gt=0, le=100000),
+) -> dict:
+    return farmer_tools.mandi_board(
+        mandi=mandi, village=village,
+        month=month or None, quantity_q=quantity_quintal)
 
 
 @router.get("/prices")
@@ -50,7 +75,7 @@ def prices(
         }
 
     return {
-        "status": "ok",
+        "status": "ok" if quotes else "live_data_unavailable",
         "crop": c["key"],
         "crop_label": c["hi"],
         "data_source": source,

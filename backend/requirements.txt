@@ -6,6 +6,7 @@ pydantic-settings>=2.7
 SQLAlchemy>=2.0
 python-multipart>=0.0.12
 httpx>=0.28
+openai>=1.50
 numpy>=2.2
 python-dotenv>=1.0
 pytest>=8.3

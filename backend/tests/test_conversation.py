@@ -34,7 +34,7 @@ def test_acceptance_hindi_extraction_and_verdict(db):
     assert card["verdict"] in ("SELL", "HOLD", "SPLIT", "INSUFFICIENT_DATA")
     assert card["best_mandi"]
     assert card["net_per_quintal"] is not None
-    assert card["data_source"] == "sample-demo"
+    assert card["data_source"] in ("agmarknet-live", "agmarknet-unavailable", "not-configured")
     # The spoken reply must be non-empty Hindi phrasing.
     assert r["reply"] and len(r["reply"]) > 10
 

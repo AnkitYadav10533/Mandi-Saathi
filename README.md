@@ -16,12 +16,13 @@ Team **Garuda Gliders** · AI Kaushal 2026.
 
 | Layer | Stack | Status |
 |-------|-------|--------|
-| Backend API | Python · FastAPI · SQLite (Postgres-ready) | ✅ working, 24 tests |
+| Backend API | Python · FastAPI · SQLite (Postgres-ready) | ✅ working, 39 tests |
 | Decision engine | Sell/Hold/Split + Insufficient-data, pure functions | ✅ unit-tested |
 | Forecaster | numpy empirical-quantile (P10/P50/P90) + seasonal-naive; LightGBM optional | ✅ |
 | Mandi data | Agmarknet (data.gov.in) live + labelled **sample** fallback | ✅ |
 | Scheme Saathi | curated, source-cited UP/Centre schemes | ✅ |
-| AI (Sarvam) | chat phrasing, STT, TTS — **demo mode with no key** | ✅ interface + demo |
+| AI (Sarvam) | STT + TTS (any Indian language in/out) + chat phrasing — **demo mode with no key** | ✅ interface + demo |
+| AI brain (OpenAI) | optional tool-calling orchestrator — any language, but pulls every number from the backend (never invents) | ✅ `services/openai_llm.py`; falls back to deterministic engine |
 | Web app | Next.js · TS · Tailwind — Hindi-first, voice + text, advisory card | ✅ builds, E2E verified |
 | Web voice | **browser Web Speech API (free)** + Sarvam when keyed | ✅ |
 | IVR | Asterisk dialplan + AGI bridge to the **same** backend; one-command deploy | ✅ `ivr/install_asterisk.sh` (any Linux host) |
@@ -88,9 +89,12 @@ See `docs/DEMO_SCRIPT.md` for the 3-minute jury demo.
 | AI phrasing / STT / TTS | `SARVAM_API_KEY` (+ model IDs) | Sarvam free trial credits; model IDs verified in `.env.example` |
 | Phone calls | Asterisk + FreePBX (see `ivr/README.md`) | Linux VM; real PSTN needs a paid SIP trunk |
 | Telegram bot | `TELEGRAM_BOT_TOKEN` (free from @BotFather) | `python -m app.telegram_bot`; see `docs/TELEGRAM.md` |
+| Any-language AI brain | `OPENAI_API_KEY` (+ credits) | OpenAI orchestrates voice + Telegram in any language; numbers still from the backend. Needs account credits, else auto-falls back |
 
 Everything degrades gracefully and **never fabricates** a live value: no key →
-labelled demo/DTMF fallback, not a fake success.
+labelled demo/DTMF fallback, not a fake success. The OpenAI brain may state only
+numbers the backend tools return; if it's unavailable the deterministic engine
+answers instead.
 
 ---
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -70,3 +70,21 @@ class AccountLinkToken(Base):
     telegram_id: Mapped[str] = mapped_column(String(32), index=True)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+class TransportPoolMember(Base):
+    """Anonymous opt-in quantity for a crop/mandi/date transport pool."""
+    __tablename__ = "transport_pool_members"
+    __table_args__ = (UniqueConstraint(
+        "participant_key_hash", "crop_key", "mandi_key", "travel_date",
+        name="uq_transport_member_group"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    participant_key_hash: Mapped[str] = mapped_column(String(64), index=True)
+    crop_key: Mapped[str] = mapped_column(String(40), index=True)
+    mandi_key: Mapped[str] = mapped_column(String(100), index=True)
+    mandi_name: Mapped[str] = mapped_column(String(100))
+    travel_date: Mapped[str] = mapped_column(String(10), index=True)
+    quantity_q: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)

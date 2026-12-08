@@ -8,6 +8,12 @@ Every question routes through the shared `conversation.handle_message`
 (sell/hold/split engine), `mandi_data` and `scheme` — identical maths to the
 website and IVR. The LLM only phrases; the backend decides.
 
+When `OPENAI_API_KEY` is set (with credits), free-text questions are handled by
+the OpenAI brain (`services/openai_llm.py`) instead — it replies in the farmer's
+own language but calls the same backend tools for every number, and falls back
+to `conversation.handle_message` if OpenAI is unavailable. Either way, no number
+is invented.
+
 ## Run it (free)
 
 1. In Telegram, message **@BotFather** → `/newbot` → copy the token.

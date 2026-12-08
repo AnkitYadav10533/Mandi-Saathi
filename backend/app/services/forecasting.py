@@ -31,6 +31,7 @@ def forecast_series(
     *,
     horizon_days: int = 7,
     history_window: int = HISTORY_WINDOW,
+    anchor_price: float | None = None,
 ) -> Forecast:
     """Forecast P10/P50/P90 `horizon_days` ahead from a daily price list.
 
@@ -44,11 +45,11 @@ def forecast_series(
 
     if len(arr) < 2:
         # Nothing to go on — flat band, zero coverage -> engine returns compare-only.
-        return Forecast(
+        return _anchor(Forecast(
             horizon_days=horizon_days, p10=latest, p50=latest, p90=latest,
             history_days_available=days_available, history_window=history_window,
             method="no-history",
-        )
+        ), latest, anchor_price)
 
     # Historical horizon-change ratios: price[t+h] / price[t].
     h = horizon_days
@@ -81,12 +82,23 @@ def forecast_series(
         method = "seasonal-naive"
 
     p10, p50, p90 = sorted([max(p10, 0.0), max(p50, 0.0), max(p90, 0.0)])
-    return Forecast(
+    return _anchor(Forecast(
         horizon_days=horizon_days,
         p10=round(p10, 2), p50=round(p50, 2), p90=round(p90, 2),
         history_days_available=days_available, history_window=history_window,
         method=method,
-    )
+    ), latest, anchor_price)
+
+
+def _anchor(forecast: Forecast, historical_latest: float,
+            anchor_price: float | None) -> Forecast:
+    """Scale the historical forecast band to today's observed modal price."""
+    if anchor_price is not None and historical_latest > 0 and anchor_price > 0:
+        scale = anchor_price / historical_latest
+        forecast.p10 = round(forecast.p10 * scale, 2)
+        forecast.p50 = round(forecast.p50 * scale, 2)
+        forecast.p90 = round(forecast.p90 * scale, 2)
+    return forecast
 
 
 def _lgbm_center_ratio(arr: np.ndarray, h: int, fallback: float) -> float:
