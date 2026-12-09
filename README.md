@@ -255,3 +255,5 @@ Deployment readiness requires confirming the Railway/Vercel projects and domains
 - Shelf-life days are conditional reference estimates for supported cases; image analysis does not calculate a general-purpose remaining-life prediction.
 - Scheme data is curated locally, not fetched from a live schemes API.
 - IVR/PSTN service needs separate telephony infrastructure and carrier configuration.
+#   M a n d i - S a a t h i  
+ 
