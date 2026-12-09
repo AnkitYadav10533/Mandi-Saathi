@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     # Current Sarvam model IDs (verified against docs.sarvam.ai, 2026-12-08).
     sarvam_chat_model: str = "sarvam-105b"      # sarvam-m is deprecated
+    sarvam_vision_model: str = "gemma4"
     sarvam_stt_model: str = "saaras:v4"         # Saaras STT
     sarvam_tts_model: str = "bulbul:v3"         # Bulbul TTS
     sarvam_base_url: str = "https://api.sarvam.ai"

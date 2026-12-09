@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .database import init_db
-from .routers import (advice, conversation, health, mandi, schemes, telegram,
+from .routers import (advice, conversation, freshness, health, mandi, schemes, telegram,
                       tools, voice)
 
 logging.basicConfig(level=logging.INFO)
@@ -34,7 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (health.router, conversation.router, mandi.router,
+for r in (health.router, conversation.router, freshness.router, mandi.router,
           schemes.router, voice.router, advice.router, telegram.router,
           tools.router):
     app.include_router(r)

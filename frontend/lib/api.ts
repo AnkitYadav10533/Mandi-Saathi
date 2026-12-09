@@ -128,4 +128,9 @@ export const api = {
     if (!r.ok) throw new Error(`/api/voice/ask -> ${r.status}`);
     return r.json() as Promise<any>;
   },
+  freshnessAnalyze: async (form: FormData) => {
+    const r = await fetch(`${BASE}/api/freshness/analyze`, { method: "POST", body: form });
+    if (!r.ok) throw new Error(`/api/freshness/analyze -> ${r.status}`);
+    return r.json() as Promise<any>;
+  },
 };

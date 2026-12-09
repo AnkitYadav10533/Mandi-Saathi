@@ -62,6 +62,53 @@ def chat(messages: list[dict], *, temperature: float = 0.2,
         return {"provider": "error", "text": None, "error": str(e)}
 
 
+def inspect_produce_image(image_bytes: bytes, *, language_code: str = "hi-IN",
+                          crop_hint: str | None = None) -> dict:
+    """Describe visible produce quality with Sarvam's configured vision model.
+
+    The model reports visible evidence only. It does not estimate remaining
+    shelf-life; that requires crop-specific conditions and supporting data.
+    """
+    s = get_settings()
+    if not s.sarvam_enabled:
+        return {"provider": "not_configured"}
+    language = "Hindi" if language_code == "hi-IN" else "English"
+    prompt = (
+        "Inspect this photo of harvested produce. Return one JSON object only, "
+        "with keys: crop_key (one of potato,onion,tomato,wheat,paddy,mustard,other,uncertain), "
+        "image_usable (boolean), visual_condition (good,watch,sell_soon,uncertain), "
+        "maturity_stage (firm_ripe,mature_green,overripe,unripe,unknown), "
+        "visible_signs (array of at most 4 short strings), and note (one short sentence). "
+        "Use only visible evidence. Do not infer hidden/internal rot, food safety, "
+        "or remaining days. If unclear or not produce, use uncertain and image_usable=false. "
+        f"Write visible_signs and note in {language}. Farmer crop selection: "
+        f"{crop_hint or 'not provided'}. A farmer selection is a hint, not proof."
+    )
+    import base64
+    body = {
+        "model": s.sarvam_vision_model,
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {
+                "url": "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")}},
+        ]}],
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        r = httpx.post(f"{s.sarvam_base_url}/v2/chat/completions",
+                       headers={**_headers(), "Content-Type": "application/json"},
+                       json=body, timeout=35.0)
+        r.raise_for_status()
+        text = r.json()["choices"][0]["message"].get("content")
+        if not isinstance(text, str):
+            return {"provider": "error"}
+        data = json.loads(text)
+        return {"provider": "sarvam", "data": data}
+    except Exception as e:
+        return {"provider": "error", "error": str(e)}
+
+
 def phrase_advisory(advisory_facts: dict, language_code: str = "hi-IN") -> dict:
     """Ask the LLM to phrase the advisory in simple farmer language.
 

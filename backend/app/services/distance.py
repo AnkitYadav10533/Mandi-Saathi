@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
@@ -16,6 +17,12 @@ import httpx
 from ..config import DATA_DIR, get_settings
 
 _ROAD_FACTOR = 1.3  # great-circle -> approximate road distance
+# ponytail: process-local circuit breaker. Once OSRM fails (down/slow), skip it
+# for _OSRM_COOLDOWN seconds and use the instant haversine estimate, so a batch
+# of mandi lookups doesn't pay the timeout per mandi. A few pairs tried right
+# before a trip may stay haversine-cached until their lru entry ages out.
+_OSRM_COOLDOWN = 300.0
+_osrm_down_until = 0.0
 
 
 @lru_cache
@@ -44,7 +51,7 @@ def osrm_distance_km(
     lon2, lat2 = dest[1], dest[0]
     url = f"{s.osrm_base_url}/route/v1/driving/{lon1},{lat1};{lon2},{lat2}"
     try:
-        r = httpx.get(url, params={"overview": "false"}, timeout=6.0)
+        r = httpx.get(url, params={"overview": "false"}, timeout=4.0)
         r.raise_for_status()
         data = r.json()
         if data.get("code") == "Ok" and data.get("routes"):
@@ -69,9 +76,12 @@ def distance_to_mandi(
     dest = coords[mandi_name]
     if farmer_latlon is None:
         return None, "unknown-origin"
-    osrm = osrm_distance_km(farmer_latlon, dest)
-    if osrm is not None:
-        return osrm, "osrm-road"
+    global _osrm_down_until
+    if time.time() >= _osrm_down_until:  # breaker closed: try OSRM
+        osrm = osrm_distance_km(farmer_latlon, dest)
+        if osrm is not None:
+            return osrm, "osrm-road"
+        _osrm_down_until = time.time() + _OSRM_COOLDOWN  # trip: stop trying
     gc = haversine_km(*farmer_latlon, *dest)
     return round(gc * _ROAD_FACTOR, 1), "haversine-estimate"
 

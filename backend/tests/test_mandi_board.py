@@ -1,5 +1,15 @@
-from app.services import farmer_tools, season
+from app.services import farmer_tools, mandi_data, season
 from app.services.recommendation import MandiQuote
+
+
+def test_latest_prices_falls_back_to_labelled_sample(monkeypatch):
+    # Agmarknet down (empty) -> serve bundled sample, clearly labelled.
+    monkeypatch.setattr(mandi_data, "_fetch_agmarknet", lambda ck: [])
+    rows, source = mandi_data.latest_prices("potato")
+    assert source == "sample-demo" and rows
+    assert all(r["modal_price"] > 0 for r in rows)
+    hist = mandi_data.price_history("potato", rows[0]["mandi"])
+    assert len(hist) >= 20  # real 120-day sample history -> engine can forecast
 
 
 def test_in_season_matches_up_arrival_window():

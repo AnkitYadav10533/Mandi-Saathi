@@ -14,7 +14,7 @@ export function Nav() {
   const path = usePathname();
   const { lang } = useLang();
   const [open, setOpen] = useState(false);
-  const appRoute = ["/dashboard", "/consultation", "/consult", "/advice", "/my-advice", "/profile", "/settings", "/voice-assistant", "/tools"].some((x) => path.startsWith(x));
+  const appRoute = ["/dashboard", "/consultation", "/consult", "/advice", "/my-advice", "/profile", "/settings", "/voice-assistant", "/tools", "/freshness"].some((x) => path.startsWith(x));
   return (
     <header className="public-nav">
       <div className="page-wrap flex min-h-[70px] items-center justify-between gap-4">

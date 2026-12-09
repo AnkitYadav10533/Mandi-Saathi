@@ -23,5 +23,8 @@ Thumbs.db
 .idea/
 .vscode/
 
+# Supabase CLI scratch (not project code)
+frontend/supabase/.temp/
+
 # Keep the sample history (it is demo data, safe to commit)
 !backend/app/data/sample_history.csv

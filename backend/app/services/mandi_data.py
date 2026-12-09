@@ -8,6 +8,7 @@ Never invents live prices. Every result carries `source` ("agmarknet-live" or
 """
 from __future__ import annotations
 
+import csv
 import json
 from concurrent.futures import ThreadPoolExecutor
 import time
@@ -23,12 +24,48 @@ from .recommendation import MandiQuote
 
 _AGMARKNET_URL = "https://api.data.gov.in/resource/{rid}"
 _CACHE_TTL = 3600  # seconds
+_NEG_TTL = 120     # cache a failed/empty live fetch this long, so a down
+                   # Agmarknet doesn't re-timeout every request before fallback.
 _live_cache: dict[str, tuple[float, list[dict]]] = {}
 
 
 @lru_cache
 def _crop_catalogue() -> list[dict]:
     return json.loads((DATA_DIR / "crops.json").read_text(encoding="utf-8"))["crops"]
+
+
+@lru_cache
+def _sample_history_all() -> dict:
+    """Bundled demo price history by crop key. Clearly-labelled sample data,
+    never live prices — used only to keep the app demoable when Agmarknet is
+    down. Columns: date(ISO), crop(key), mandi, district, min/modal/max."""
+    rows_by_crop: dict[str, list[dict]] = defaultdict(list)
+    path = DATA_DIR / "sample_history.csv"
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            try:
+                rows_by_crop[r["crop"]].append({
+                    "date": r["date"], "crop": r["crop"],
+                    "mandi": r["mandi"], "district": r["district"],
+                    "min_price": float(r["min_price"]),
+                    "modal_price": float(r["modal_price"]),
+                    "max_price": float(r["max_price"]),
+                })
+            except (KeyError, ValueError):
+                continue
+    return rows_by_crop
+
+
+def _sample_latest(crop_key: str) -> list[dict]:
+    """Latest sample row per mandi for a crop (ISO dates sort as strings)."""
+    latest: dict[str, dict] = {}
+    for r in _sample_history_all().get(crop_key, []):
+        cur = latest.get(r["mandi"])
+        if cur is None or r["date"] > cur["date"]:
+            latest[r["mandi"]] = r
+    return list(latest.values())
 
 
 def resolve_crop(term: str) -> Optional[dict]:
@@ -51,12 +88,21 @@ def resolve_crop(term: str) -> Optional[dict]:
 # Public API
 # --------------------------------------------------------------------------- #
 def latest_prices(crop_key: str) -> tuple[list[dict], str]:
-    """Latest price per mandi for a crop. Returns (rows, source)."""
+    """Latest price per mandi for a crop. Returns (rows, source).
+
+    Prefers live Agmarknet. When live is unavailable (down/not-configured),
+    falls back to the bundled labelled sample history so the app stays
+    demoable — source "sample-demo" tells the UI to mark it as demo data.
+    """
     s = get_settings()
-    if not s.agmarknet_enabled:
-        return [], "not-configured"
-    live = _fetch_agmarknet(crop_key)
-    return live, "agmarknet-live" if live else "agmarknet-unavailable"
+    if s.agmarknet_enabled:
+        live = _fetch_agmarknet(crop_key)
+        if live:
+            return live, "agmarknet-live"
+    sample = _sample_latest(crop_key)
+    if sample:
+        return sample, "sample-demo"
+    return [], "agmarknet-unavailable" if s.agmarknet_enabled else "not-configured"
 
 
 def _parse_arrival_date(raw: str):
@@ -78,21 +124,24 @@ def price_history(crop_key: str, mandi: str, window: int = 30) -> list[float]:
     short history. Never synthesizes prices; returns [] when live data is off or
     the mandi has only a single date on record.
     """
+    if not mandi:
+        return []
     s = get_settings()
-    if not s.agmarknet_enabled or not mandi:
-        return []
-    rows = [r for r in _fetch_agmarknet(crop_key)
-            if r["mandi"] == mandi and r["modal_price"] > 0]
-    # One modal per date (mean if a date repeats), then order by real date.
-    by_date: dict[str, list[float]] = defaultdict(list)
-    for r in rows:
-        by_date[r["date"]].append(r["modal_price"])
-    dated = [(_parse_arrival_date(d), d, sum(v) / len(v)) for d, v in by_date.items()]
-    dated = [x for x in dated if x[0] is not None]
-    if len(dated) < 2:
-        return []
-    dated.sort(key=lambda x: x[0])
-    return [price for _, _, price in dated][-window:]
+    live_rows = _fetch_agmarknet(crop_key) if s.agmarknet_enabled else []
+    if live_rows:
+        # Live source is up: build real history from it only (no mixing).
+        rows = [r for r in live_rows if r["mandi"] == mandi and r["modal_price"] > 0]
+        by_date: dict[str, list[float]] = defaultdict(list)
+        for r in rows:
+            by_date[r["date"]].append(r["modal_price"])
+        dated = [(_parse_arrival_date(d), d, sum(v) / len(v)) for d, v in by_date.items()]
+        dated = [x for x in dated if x[0] is not None]
+        dated.sort(key=lambda x: x[0])
+        return [price for _, _, price in dated][-window:]
+    # Live unavailable: labelled sample history (ISO dates sort as strings).
+    srows = sorted((r for r in _sample_history_all().get(crop_key, [])
+                    if r["mandi"] == mandi), key=lambda r: r["date"])
+    return [r["modal_price"] for r in srows][-window:]
 
 
 def nearby_quotes(
@@ -120,7 +169,9 @@ def nearby_quotes(
         ))
     # If we have distances, prefer nearest; else highest modal price first.
     if any(q.distance_km is not None for q in quotes):
-        quotes.sort(key=lambda q: (q.distance_km is None, q.distance_km or 1e9))
+        # Note: `or 1e9` would push a genuine 0 km (the farmer's own mandi) last.
+        quotes.sort(key=lambda q: (q.distance_km is None,
+                                   q.distance_km if q.distance_km is not None else 1e9))
     else:
         quotes.sort(key=lambda q: q.modal_price, reverse=True)
     return quotes[:limit], source
@@ -145,10 +196,12 @@ def _fetch_agmarknet(crop_key: str) -> list[dict]:
         "limit": "200",
     }
     try:
-        r = httpx.get(url, params=params, timeout=10.0)
+        r = httpx.get(url, params=params, timeout=4.0)
         r.raise_for_status()
         recs = r.json().get("records", [])
     except Exception:
+        # Cache the miss briefly so repeat requests fall back to sample fast.
+        _live_cache[crop_key] = (now - _CACHE_TTL + _NEG_TTL, [])
         return []
 
     out = []
